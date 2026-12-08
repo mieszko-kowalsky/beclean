@@ -1,0 +1,5 @@
+objects.*/
+*.hpkg
+*.rsrc
+*.tmp
+pkg_build/

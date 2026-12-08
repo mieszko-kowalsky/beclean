@@ -1,0 +1,64 @@
+#ifndef CLEANERTYPES_H
+#define CLEANERTYPES_H
+
+#include <String.h>
+#include <vector>
+
+enum RuleId {
+    RULE_PKG_STATES = 0,
+    RULE_PKG_REPO_CACHE,
+    RULE_TEMP_FILES,
+    RULE_TRASH,
+    RULE_CUSTOM_QUERIES,
+    RULE_SYSTEM_LOGS,
+    RULE_BASH_HISTORY,
+    RULE_HAIKUDEPOT_CACHE,
+    RULE_LOCATEDB,
+    RULE_MEDIAPLAYER_PLAYLIST,
+    RULE_RECENT_ITEMS,
+    RULE_CRASH_REPORTS,
+    RULE_CORE_DUMPS,
+    RULE_OTHER_CACHE,
+    RULE_ORPHAN_SETTINGS,
+    // Firefox
+    RULE_FF_CACHE,
+    RULE_FF_COOKIES,
+    RULE_FF_HISTORY,
+    RULE_FF_PASSWORDS,
+    RULE_FF_FORMS,
+    RULE_FF_SESSION,
+    // WebPositive
+    RULE_WP_CACHE,
+    RULE_WP_COOKIES,
+    RULE_WP_HISTORY,
+    RULE_WP_ICONS,
+    RULE_WP_SESSION,
+    // Falkon
+    RULE_FALKON_CACHE,
+    RULE_FALKON_COOKIES,
+    RULE_FALKON_HISTORY,
+    // Otter Browser
+    RULE_OTTER_CACHE,
+    RULE_OTTER_COOKIES,
+    RULE_OTTER_HISTORY
+};
+
+struct TargetEntry {
+    BString path;
+    off_t size;
+    bool isDir;
+};
+
+struct CleanRule {
+    RuleId id;
+    BString group;
+    BString name;
+    bool checked;
+    bool dangerous;
+    int32 folderCount;
+    int32 fileCount;
+    off_t totalSize;
+    std::vector<TargetEntry> targets;
+};
+
+#endif
