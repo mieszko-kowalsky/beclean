@@ -2,10 +2,11 @@
 #include "CleanerEngine.h"
 #include <View.h>
 
-CheckField::CheckField(const char* string, bool checked, bool isGroup)
+CheckField::CheckField(const char* string, bool checked, bool isGroup, bool dangerous)
     : BStringField(string),
       fChecked(checked),
-      fIsGroup(isGroup)
+      fIsGroup(isGroup),
+      fDangerous(dangerous)
 {
 }
 
@@ -15,21 +16,17 @@ CheckColumn::CheckColumn(const char* title, float width, float minWidth, float m
 }
 
 void CheckColumn::DrawField(BField* _field, BRect rect, BView* parent) {
-    CheckField* field = dynamic_cast<CheckField*>(_field);
+    CheckField* field = static_cast<CheckField*>(_field);
     if (!field) {
         BStringColumn::DrawField(_field, rect, parent);
         return;
     }
 
     if (field->IsGroup()) {
-        BFont boldFont(be_bold_font);
-        parent->SetFont(&boldFont);
         BStringColumn::DrawField(field, rect, parent);
-        parent->SetFont(be_plain_font);
         return;
     }
 
-    // Rysujemy kwadracik checkboxa po lewej stronie w wierszu
     float boxSize = 12.0f;
     float top = rect.top + (rect.Height() - boxSize) / 2.0f;
     BRect boxRect(rect.left + 4.0f, top, rect.left + 4.0f + boxSize, top + boxSize);
@@ -39,28 +36,37 @@ void CheckColumn::DrawField(BField* _field, BRect rect, BView* parent) {
     parent->StrokeRect(boxRect);
 
     if (field->IsChecked()) {
-        BRect inner = boxRect.InsetByCopy(2.0f, 2.0f);
-        parent->SetHighColor(ui_color(B_CONTROL_MARK_COLOR));
-        parent->SetPenSize(2.0f);
-        parent->StrokeLine(BPoint(inner.left, inner.top + inner.Height() * 0.5f),
-                           BPoint(inner.left + inner.Width() * 0.4f, inner.bottom));
-        parent->StrokeLine(BPoint(inner.left + inner.Width() * 0.4f, inner.bottom),
-                           BPoint(inner.right, inner.top));
-        parent->SetPenSize(1.0f);
+        float l = boxRect.left + 2.0f;
+        float t = boxRect.top + 2.0f;
+        BPoint checkPoly[] = {
+            BPoint(l + 0.5f, t + 4.5f),
+            BPoint(l + 3.2f, t + 7.5f),
+            BPoint(l + 7.8f, t + 1.5f),
+            BPoint(l + 6.5f, t + 0.3f),
+            BPoint(l + 3.2f, t + 5.0f),
+            BPoint(l + 1.7f, t + 3.3f)
+        };
+        parent->SetHighColor(field->IsDangerous() ? make_color(200, 35, 35) : make_color(28, 145, 55));
+        parent->FillPolygon(checkPoly, 6);
     }
-    parent->SetHighColor(oldHigh);
 
-    // Przesuwamy tekst obok checkboxa
     BRect textRect = rect;
     textRect.left = boxRect.right + 6.0f;
+
+    if (field->IsDangerous()) {
+        parent->SetHighColor(195, 35, 35);
+    } else {
+        parent->SetHighColor(28, 135, 55);
+    }
     BStringColumn::DrawField(field, textRect, parent);
+    parent->SetHighColor(oldHigh);
 }
 
 RuleRow::RuleRow(const char* groupTitle)
     : BRow(),
       fRule(nullptr)
 {
-    SetField(new CheckField(groupTitle, false, true), 0);
+    SetField(new CheckField(groupTitle, false, true, false), 0);
     SetField(new BStringField(""), 1);
     SetField(new BStringField(""), 2);
     SetField(new BStringField(""), 3);
@@ -70,7 +76,11 @@ RuleRow::RuleRow(CleanRule* rule)
     : BRow(),
       fRule(rule)
 {
-    SetField(new CheckField(rule->name.String(), rule->checked, false), 0);
+    BString label;
+    if (rule->dangerous) label << "[!] " << rule->name;
+    else label = rule->name;
+
+    SetField(new CheckField(label.String(), rule->checked, false, rule->dangerous), 0);
     SetField(new BStringField("0"), 1);
     SetField(new BStringField("0"), 2);
     SetField(new BStringField("0 bytes"), 3);

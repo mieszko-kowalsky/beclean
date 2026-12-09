@@ -7,14 +7,16 @@
 
 class CheckField : public BStringField {
 public:
-    CheckField(const char* string, bool checked, bool isGroup = false);
+    CheckField(const char* string, bool checked, bool isGroup = false, bool dangerous = false);
     bool IsChecked() const { return fChecked; }
     void SetChecked(bool checked) { fChecked = checked; }
     bool IsGroup() const { return fIsGroup; }
+    bool IsDangerous() const { return fDangerous; }
 
 private:
     bool fChecked;
     bool fIsGroup;
+    bool fDangerous;
 };
 
 class CheckColumn : public BStringColumn {

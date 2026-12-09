@@ -27,6 +27,7 @@ enum RuleId {
     RULE_FF_PASSWORDS,
     RULE_FF_FORMS,
     RULE_FF_SESSION,
+    RULE_FF_SITE_DATA,
     // WebPositive
     RULE_WP_CACHE,
     RULE_WP_COOKIES,

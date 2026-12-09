@@ -1,3 +1,4 @@
+#include <OS.h>
 #include "Lang.h"
 #include <AboutWindow.h>
 #include "MainWindow.h"
@@ -53,8 +54,9 @@ MainWindow::MainWindow()
             .End()
         .End();
 
+    fScanning = false;
     _BuildTree();
-    _ScanAll();
+    _StartAsyncScan();
 }
 
 void MainWindow::_BuildMenuBar() {
@@ -159,12 +161,40 @@ void MainWindow::_BuildTree() {
     }
 }
 
-void MainWindow::_ScanAll() {
-    CleanerEngine::ScanRules(fRules);
+int32 MainWindow::_ScanThreadFunc(void* data) {
+    MainWindow* win = static_cast<MainWindow*>(data);
+    CleanerEngine::ScanRules(win->fScannedRules);
+    BMessenger(win).SendMessage(MSG_SCAN_DONE);
+    return 0;
+}
+
+void MainWindow::_StartAsyncScan() {
+    if (fScanning) return;
+    fScanning = true;
+    fBtnClean->SetEnabled(false);
+    fSummaryText->SetText(TR("Scanning system in background...", "Skanowanie systemu w tle..."));
+
+    fScannedRules = fRules;
+    thread_id tid = spawn_thread(_ScanThreadFunc, "beclean_scanner", B_NORMAL_PRIORITY, this);
+    if (tid >= 0) {
+        resume_thread(tid);
+    } else {
+        CleanerEngine::ScanRules(fScannedRules);
+        _FinishAsyncScan();
+    }
+}
+
+void MainWindow::_FinishAsyncScan() {
+    for (size_t i = 0; i < fRules.size() && i < fScannedRules.size(); ++i) {
+        bool keepChecked = fRules[i].checked;
+        fRules[i] = fScannedRules[i];
+        fRules[i].checked = keepChecked;
+    }
     for (auto* row : fRuleRows) {
         row->UpdateStats();
         fTreeView->InvalidateRow(row);
     }
+    fScanning = false;
     _UpdateSummary();
 }
 
@@ -208,7 +238,7 @@ void MainWindow::_CleanSelected() {
     if (alert->Go() != 1) return;
 
     off_t freed = CleanerEngine::CleanSelected(fRules);
-    _ScanAll();
+    _StartAsyncScan();
     BString done;
     done.SetToFormat(TR("Successfully cleaned: %s!", "Wyczyszczono pomyślnie: %s!"), CleanerEngine::FormatSize(freed).String());
     fSummaryText->SetText(done.String());
@@ -248,14 +278,16 @@ void MainWindow::_RetranslateUI() {
     }
 
     fPresetsField->SetLabel(TR("Presets:", "Zestawy:"));
+    fScanning = false;
     _BuildTree();
-    _ScanAll();
+    _StartAsyncScan();
 }
 
 void MainWindow::MessageReceived(BMessage* message) {
     switch (message->what) {
         case MSG_SCAN:
-        case ICON_RESCAN: _ScanAll(); break;
+        case ICON_RESCAN: _StartAsyncScan(); break;
+        case MSG_SCAN_DONE: _FinishAsyncScan(); break;
         case MSG_CLEAN: _CleanSelected(); break;
         case MSG_DRY_RUN: _ShowDryRunDetails(nullptr); break;
         case MSG_TOGGLE_LBL: {
@@ -281,7 +313,7 @@ void MainWindow::MessageReceived(BMessage* message) {
                 NULL
             };
             about->AddAuthors(authors);
-            about->AddExtraInfo(TR("Version 1.2.0 — includes Dry-Run log preview, custom presets and browser support (Firefox, WebPositive, Falkon, Otter).", "Wersja 1.2.0 — zawiera tryb podglądu Dry-Run, zarządzanie zestawami opcji oraz obsługę przeglądarek Firefox, WebPositive, Falkon i Otter."));
+            about->AddExtraInfo(TR("Version 1.3.1 — includes Dry-Run log preview, custom presets and browser support (Firefox, WebPositive, Falkon, Otter).", "Wersja 1.3.1 — zawiera tryb podglądu Dry-Run, zarządzanie zestawami opcji oraz obsługę przeglądarek Firefox, WebPositive, Falkon i Otter."));
             about->CenterIn(Frame());
             about->Show();
             break;

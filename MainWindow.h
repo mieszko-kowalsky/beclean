@@ -15,6 +15,7 @@
 
 enum {
     MSG_SCAN        = 'scan',
+    MSG_SCAN_DONE   = 'scdn',
     MSG_CLEAN       = 'clen',
     MSG_DRY_RUN     = 'dryr',
     MSG_SEL_SAFE    = 'sels',
@@ -42,7 +43,9 @@ private:
     void _BuildToolBar();
     void _BuildTree();
     void _RebuildPresetsMenu(const char* selectName = nullptr);
-    void _ScanAll();
+    void _StartAsyncScan();
+    void _FinishAsyncScan();
+    static int32 _ScanThreadFunc(void* data);
     void _UpdateSummary();
     void _ShowDryRunDetails(CleanRule* singleRule = nullptr);
     void _CleanSelected();
@@ -57,6 +60,8 @@ private:
     BStringView* fSummaryText;
 
     std::vector<CleanRule> fRules;
+    std::vector<CleanRule> fScannedRules;
+    bool fScanning;
     std::vector<RuleRow*> fRuleRows;
 };
 

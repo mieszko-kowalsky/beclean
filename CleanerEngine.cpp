@@ -140,6 +140,7 @@ std::vector<CleanRule> CleanerEngine::BuildDetectedRules() {
         rules.push_back({RULE_FF_PASSWORDS, "Firefox", TR("Saved passwords (logins/key4)", "Zapisane hasła (logins/key4)"),  false, true,  0, 0, 0, {}});
         rules.push_back({RULE_FF_FORMS,     "Firefox", TR("Form history (formhistory)", "Dane formularzy (formhistory)"), false, true,  0, 0, 0, {}});
         rules.push_back({RULE_FF_SESSION,   "Firefox", TR("Session and open tabs", "Sesja i otwarte karty"),         false, true,  0, 0, 0, {}});
+        rules.push_back({RULE_FF_SITE_DATA, "Firefox", TR("Site data (IndexedDB / localStorage)", "Dane witryn (IndexedDB / localStorage)"), false, true, 0, 0, 0, {}});
     }
     if (PathExists("/boot/home/config/settings/WebPositive") || PathExists("/boot/home/config/cache/WebPositive")) {
         rules.push_back({RULE_WP_CACHE,   "WebPositive", "Cache",        true,  false, 0, 0, 0, {}});
@@ -264,7 +265,17 @@ void CleanerEngine::ScanRules(std::vector<CleanRule>& rules) {
                 break;
             }
             case RULE_FF_CACHE:
-                for (const auto& prof : ffProfiles) { BPath p(prof.String()); p.Append("cache2"); ScanDirChildren(p.Path(), r); }
+                for (const auto& prof : ffProfiles) {
+                    BPath p1(prof.String()); p1.Append("cache2"); ScanDirChildren(p1.Path(), r);
+                    BPath p2(prof.String()); p2.Append("startupCache"); ScanDirChildren(p2.Path(), r);
+                    BPath p3(prof.String()); p3.Append("shader-cache"); ScanDirChildren(p3.Path(), r);
+                }
+                break;
+            case RULE_FF_SITE_DATA:
+                for (const auto& prof : ffProfiles) {
+                    BPath p1(prof.String()); p1.Append("storage"); p1.Append("default"); ScanDirChildren(p1.Path(), r);
+                    BPath p2(prof.String()); p2.Append("webappsstore.sqlite"); ScanPathStats(p2.Path(), r, true);
+                }
                 break;
             case RULE_FF_COOKIES:
                 for (const auto& prof : ffProfiles) { BPath p(prof.String()); p.Append("cookies.sqlite"); ScanPathStats(p.Path(), r, true); }
