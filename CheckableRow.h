@@ -32,6 +32,9 @@ public:
 
     CleanRule* GetRule() const { return fRule; }
     bool IsGroupHeader() const { return fRule == nullptr; }
+    BString GetGroupName() const;
+    bool IsGroupChecked() const;
+    void SetGroupChecked(bool checked);
     void UpdateStats();
     void ToggleCheck();
 

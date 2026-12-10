@@ -22,11 +22,6 @@ void CheckColumn::DrawField(BField* _field, BRect rect, BView* parent) {
         return;
     }
 
-    if (field->IsGroup()) {
-        BStringColumn::DrawField(field, rect, parent);
-        return;
-    }
-
     float boxSize = 12.0f;
     float top = rect.top + (rect.Height() - boxSize) / 2.0f;
     BRect boxRect(rect.left + 4.0f, top, rect.left + 4.0f + boxSize, top + boxSize);
@@ -46,17 +41,19 @@ void CheckColumn::DrawField(BField* _field, BRect rect, BView* parent) {
             BPoint(l + 3.2f, t + 5.0f),
             BPoint(l + 1.7f, t + 3.3f)
         };
-        parent->SetHighColor(field->IsDangerous() ? make_color(200, 35, 35) : make_color(28, 145, 55));
+        if (field->IsDangerous())
+            parent->SetHighColor(215, 55, 55);
+        else
+            parent->SetHighColor(50, 185, 80);
         parent->FillPolygon(checkPoly, 6);
     }
 
     BRect textRect = rect;
     textRect.left = boxRect.right + 6.0f;
 
-    if (field->IsDangerous()) {
-        parent->SetHighColor(195, 35, 35);
-    } else {
-        parent->SetHighColor(28, 135, 55);
+    if (!field->IsGroup()) {
+        if (field->IsDangerous()) parent->SetHighColor(215, 55, 55);
+        else parent->SetHighColor(50, 185, 80);
     }
     BStringColumn::DrawField(field, textRect, parent);
     parent->SetHighColor(oldHigh);
@@ -85,6 +82,18 @@ RuleRow::RuleRow(CleanRule* rule)
     SetField(new BStringField("0"), 2);
     SetField(new BStringField("0 bytes"), 3);
     UpdateStats();
+}
+
+BString RuleRow::GetGroupName() const {
+    return BString(static_cast<const CheckField*>(GetField(0))->String());
+}
+
+bool RuleRow::IsGroupChecked() const {
+    return static_cast<const CheckField*>(GetField(0))->IsChecked();
+}
+
+void RuleRow::SetGroupChecked(bool checked) {
+    static_cast<CheckField*>(GetField(0))->SetChecked(checked);
 }
 
 void RuleRow::UpdateStats() {

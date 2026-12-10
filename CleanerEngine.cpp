@@ -1,3 +1,5 @@
+#include "ProgressWindow.h"
+#include <OS.h>
 #include "Lang.h"
 #include "CleanerEngine.h"
 #include <Directory.h>
@@ -313,23 +315,36 @@ void CleanerEngine::ScanRules(std::vector<CleanRule>& rules) {
     }
 }
 
-static off_t DeleteRecursive(const char* path) {
+static off_t DeleteRecursive(const char* path, int32& counter, BMessenger* target, volatile bool* cancelFlag) {
+    if (cancelFlag && *cancelFlag) return 0;
     BEntry entry(path);
     if (!entry.Exists()) return 0;
     if (!entry.IsDirectory()) {
         struct stat st;
         off_t sz = (stat(path, &st) == 0) ? st.st_size : 0;
         entry.Remove();
+        counter++;
+        // Co 60 plików raportujemy postęp do okna i dajemy 2 ms oddechu dla systemu plików BFS
+        if (counter % 60 == 0) {
+            if (target) {
+                BMessage msg(MSG_CLEAN_PROGRESS);
+                msg.AddInt32("delta", 60);
+                msg.AddString("current", path);
+                target->SendMessage(&msg);
+            }
+            snooze(2000);
+        }
         return sz;
     }
     off_t total = 0;
     BDirectory dir(path);
     BEntry child;
     while (dir.InitCheck() == B_OK && dir.GetNextEntry(&child) == B_OK) {
+        if (cancelFlag && *cancelFlag) break;
         char name[B_FILE_NAME_LENGTH]; child.GetName(name);
         if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0) continue;
         BPath cp; child.GetPath(&cp);
-        total += DeleteRecursive(cp.Path());
+        total += DeleteRecursive(cp.Path(), counter, target, cancelFlag);
     }
     rmdir(path);
     return total;
@@ -349,12 +364,28 @@ BString CleanerEngine::FormatSize(off_t bytes) {
     return out;
 }
 
-off_t CleanerEngine::CleanSelected(std::vector<CleanRule>& rules) {
+off_t CleanerEngine::CleanSelected(std::vector<CleanRule>& rules, BMessenger* progressTarget, volatile bool* cancelFlag) {
     off_t freed = 0;
+    int32 counter = 0;
     for (auto& r : rules) {
+        if (cancelFlag && *cancelFlag) break;
         if (!r.checked) continue;
-        for (const auto& t : r.targets)
-            freed += DeleteRecursive(t.path.String());
+        if (progressTarget) {
+            BMessage msg(MSG_CLEAN_PROGRESS);
+            msg.AddInt32("delta", 0);
+            BString label; label << r.group << " -> " << r.name;
+            msg.AddString("current", label.String());
+            progressTarget->SendMessage(&msg);
+        }
+        for (const auto& t : r.targets) {
+            if (cancelFlag && *cancelFlag) break;
+            freed += DeleteRecursive(t.path.String(), counter, progressTarget, cancelFlag);
+        }
+    }
+    if (progressTarget && (counter % 60) > 0) {
+        BMessage msg(MSG_CLEAN_PROGRESS);
+        msg.AddInt32("delta", counter % 60);
+        progressTarget->SendMessage(&msg);
     }
     return freed;
 }

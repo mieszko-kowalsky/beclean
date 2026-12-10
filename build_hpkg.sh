@@ -11,7 +11,7 @@ ln -sf ../../../../apps/BeClean pkg_build/data/deskbar/menu/Applications/BeClean
 
 cat > pkg_build/.PackageInfo << 'PKG'
 name			beclean
-version			1.3.1-1
+version			1.4.1-1
 architecture	x86_64
 summary			"Native system cleaning and diagnostics tool for Haiku"
 description		"BeClean is a lightweight, native Haiku utility for safely previewing (Dry-Run) and cleaning temporary files, old package states, system logs and browser caches. Supports instant English and Polish language switching."
@@ -24,15 +24,15 @@ copyrights {
 	"2026 BeClean Project"
 }
 provides {
-	beclean = 1.3.1
-	app:BeClean = 1.3.1
+	beclean = 1.4.1
+	app:BeClean = 1.4.1
 }
 requires {
 	haiku
 }
 PKG
 
-rm -f beclean-1.3.1-1-x86_64.hpkg
-package create -C pkg_build beclean-1.3.1-1-x86_64.hpkg
+rm -f beclean-1.4.1-1-x86_64.hpkg
+package create -C pkg_build beclean-1.4.1-1-x86_64.hpkg
 rm -rf pkg_build
-echo "Package created: beclean-1.3.1-1-x86_64.hpkg"
+echo "Package created: beclean-1.4.1-1-x86_64.hpkg"

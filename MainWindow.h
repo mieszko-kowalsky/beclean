@@ -1,3 +1,4 @@
+#include "ProgressWindow.h"
 #ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 
@@ -17,6 +18,7 @@ enum {
     MSG_SCAN        = 'scan',
     MSG_SCAN_DONE   = 'scdn',
     MSG_CLEAN       = 'clen',
+    MSG_CLEAN_DONE  = 'cldn',
     MSG_DRY_RUN     = 'dryr',
     MSG_SEL_SAFE    = 'sels',
     MSG_SEL_ALL     = 'sela',
@@ -47,8 +49,11 @@ private:
     void _FinishAsyncScan();
     static int32 _ScanThreadFunc(void* data);
     void _UpdateSummary();
+    void _SyncGroupCheckboxes();
     void _ShowDryRunDetails(CleanRule* singleRule = nullptr);
-    void _CleanSelected();
+    void _StartAsyncClean();
+    void _FinishAsyncClean(off_t freedBytes);
+    static int32 _CleanThreadFunc(void* data);
 
     BMenuBar* fMenuBar;
     BMenuItem* fLabelsItem;
@@ -63,6 +68,9 @@ private:
     std::vector<CleanRule> fScannedRules;
     bool fScanning;
     std::vector<RuleRow*> fRuleRows;
+    std::vector<RuleRow*> fGroupRows;
+    ProgressWindow* fProgressWin;
+    volatile bool fCancelClean;
 };
 
 #endif

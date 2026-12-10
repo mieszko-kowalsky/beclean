@@ -106,7 +106,10 @@ static BBitmap* RenderSuperSampled(ToolIconType type) {
                     int bB = srcB[off + 0], gB = srcB[off + 1], rB = srcB[off + 2];
                     int bW = srcW[off + 0], gW = srcW[off + 1], rW = srcW[off + 2];
                     int a = 255 - ((rW - rB + gW - gB + bW - bB) / 3);
-                    if (a < 0) a = 0; if (a > 255) a = 255;
+                    if (a < 0)
+                        a = 0;
+                    if (a > 255)
+                        a = 255;
                     sumR += rB; sumG += gB; sumB += bB; sumA += a;
                 }
             }

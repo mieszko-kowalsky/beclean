@@ -55,6 +55,8 @@ MainWindow::MainWindow()
         .End();
 
     fScanning = false;
+    fProgressWin = nullptr;
+    fCancelClean = false;
     _BuildTree();
     _StartAsyncScan();
 }
@@ -142,6 +144,7 @@ void MainWindow::_RebuildPresetsMenu(const char* selectName) {
 void MainWindow::_BuildTree() {
     fTreeView->Clear();
     fRuleRows.clear();
+    fGroupRows.clear();
 
     std::map<BString, RuleRow*> groupRows;
     for (auto& rule : fRules) {
@@ -152,6 +155,7 @@ void MainWindow::_BuildTree() {
             fTreeView->AddRow(parentRow);
             fTreeView->ExpandOrCollapse(parentRow, true);
             groupRows[rule.group] = parentRow;
+            fGroupRows.push_back(parentRow);
         } else {
             parentRow = it->second;
         }
@@ -195,6 +199,7 @@ void MainWindow::_FinishAsyncScan() {
         fTreeView->InvalidateRow(row);
     }
     fScanning = false;
+    _SyncGroupCheckboxes();
     _UpdateSummary();
 }
 
@@ -218,12 +223,41 @@ void MainWindow::_ShowDryRunDetails(CleanRule* singleRule) {
     if (get_ref_for_path(logPath, &ref) == B_OK) be_roster->Launch(&ref);
 }
 
-void MainWindow::_CleanSelected() {
+
+void MainWindow::_SyncGroupCheckboxes() {
+    for (auto* gRow : fGroupRows) {
+        BString gName = gRow->GetGroupName();
+        bool anySafeChecked = false;
+        for (const auto& r : fRules) {
+            if (r.group == gName && !r.dangerous && r.checked) {
+                anySafeChecked = true;
+                break;
+            }
+        }
+        gRow->SetGroupChecked(anySafeChecked);
+        fTreeView->InvalidateRow(gRow);
+    }
+}
+
+int32 MainWindow::_CleanThreadFunc(void* data) {
+    MainWindow* win = static_cast<MainWindow*>(data);
+    BMessenger progMessenger(win->fProgressWin);
+    off_t freed = CleanerEngine::CleanSelected(win->fRules, &progMessenger, &win->fCancelClean);
+
+    BMessage doneMsg(MSG_CLEAN_DONE);
+    doneMsg.AddInt64("freed", freed);
+    BMessenger(win).SendMessage(&doneMsg);
+    return 0;
+}
+
+void MainWindow::_StartAsyncClean() {
     off_t total = 0;
+    int32 totalFiles = 0;
     bool hasDangerous = false;
     for (const auto& r : fRules) {
         if (r.checked && r.totalSize > 0) {
             total += r.totalSize;
+            totalFiles += r.fileCount;
             if (r.dangerous) hasDangerous = true;
         }
     }
@@ -237,13 +271,32 @@ void MainWindow::_CleanSelected() {
     BAlert* alert = new BAlert("BeClean", msg.String(), TR("Cancel", "Anuluj"), "Clean up", NULL, B_WIDTH_AS_USUAL, B_WARNING_ALERT);
     if (alert->Go() != 1) return;
 
-    off_t freed = CleanerEngine::CleanSelected(fRules);
-    _StartAsyncScan();
-    BString done;
-    done.SetToFormat(TR("Successfully cleaned: %s!", "Wyczyszczono pomyślnie: %s!"), CleanerEngine::FormatSize(freed).String());
-    fSummaryText->SetText(done.String());
+    fBtnClean->SetEnabled(false);
+    fCancelClean = false;
+    fProgressWin = new ProgressWindow(totalFiles);
+    fProgressWin->CenterIn(Frame());
+    fProgressWin->Show();
+
+    thread_id tid = spawn_thread(_CleanThreadFunc, "beclean_cleaner", B_LOW_PRIORITY, this);
+    if (tid >= 0) {
+        resume_thread(tid);
+    } else {
+        off_t freed = CleanerEngine::CleanSelected(fRules);
+        _FinishAsyncClean(freed);
+    }
 }
 
+void MainWindow::_FinishAsyncClean(off_t freedBytes) {
+    if (fProgressWin) {
+        if (fProgressWin->IsCancelled()) fCancelClean = true;
+        fProgressWin->PostMessage(B_QUIT_REQUESTED);
+        fProgressWin = nullptr;
+    }
+    _StartAsyncScan();
+    BString done;
+    done.SetToFormat(TR("Successfully cleaned: %s!", "Wyczyszczono pomyślnie: %s!"), CleanerEngine::FormatSize(freedBytes).String());
+    fSummaryText->SetText(done.String());
+}
 
 void MainWindow::_RetranslateUI() {
     // 1. Zachowujemy obecne zaznaczenia (checked) reguł
@@ -279,6 +332,8 @@ void MainWindow::_RetranslateUI() {
 
     fPresetsField->SetLabel(TR("Presets:", "Zestawy:"));
     fScanning = false;
+    fProgressWin = nullptr;
+    fCancelClean = false;
     _BuildTree();
     _StartAsyncScan();
 }
@@ -288,7 +343,8 @@ void MainWindow::MessageReceived(BMessage* message) {
         case MSG_SCAN:
         case ICON_RESCAN: _StartAsyncScan(); break;
         case MSG_SCAN_DONE: _FinishAsyncScan(); break;
-        case MSG_CLEAN: _CleanSelected(); break;
+        case MSG_CLEAN: _StartAsyncClean(); break;
+        case MSG_CLEAN_DONE: { off_t f = 0; message->FindInt64("freed", &f); _FinishAsyncClean(f); break; }
         case MSG_DRY_RUN: _ShowDryRunDetails(nullptr); break;
         case MSG_TOGGLE_LBL: {
             bool show = !fLabelsItem->IsMarked();
@@ -313,7 +369,7 @@ void MainWindow::MessageReceived(BMessage* message) {
                 NULL
             };
             about->AddAuthors(authors);
-            about->AddExtraInfo(TR("Version 1.3.1 — includes Dry-Run log preview, custom presets and browser support (Firefox, WebPositive, Falkon, Otter).", "Wersja 1.3.1 — zawiera tryb podglądu Dry-Run, zarządzanie zestawami opcji oraz obsługę przeglądarek Firefox, WebPositive, Falkon i Otter."));
+            about->AddExtraInfo(TR("Version 1.4.1 — includes Dry-Run log preview, custom presets and browser support (Firefox, WebPositive, Falkon, Otter).", "Wersja 1.4.1 — zawiera tryb podglądu Dry-Run, zarządzanie zestawami opcji oraz obsługę przeglądarek Firefox, WebPositive, Falkon i Otter."));
             about->CenterIn(Frame());
             about->Show();
             break;
@@ -322,6 +378,7 @@ void MainWindow::MessageReceived(BMessage* message) {
             PresetManager::ApplyDefaultSafePreset(fRules);
             for (auto* row : fRuleRows) { row->UpdateStats(); fTreeView->InvalidateRow(row); }
             _RebuildPresetsMenu("Default (Bezpieczne)");
+            _SyncGroupCheckboxes();
             _UpdateSummary(); break;
         case MSG_SEL_ALL:
             for (auto* row : fRuleRows) {
@@ -356,7 +413,27 @@ void MainWindow::MessageReceived(BMessage* message) {
         }
         case MSG_ROW_CLICK: {
             RuleRow* row = dynamic_cast<RuleRow*>(fTreeView->CurrentSelection());
-            if (row && !row->IsGroupHeader()) { row->ToggleCheck(); fTreeView->InvalidateRow(row); _UpdateSummary(); }
+            if (!row) break;
+            if (row->IsGroupHeader()) {
+                bool newState = !row->IsGroupChecked();
+                row->SetGroupChecked(newState);
+                fTreeView->InvalidateRow(row);
+                BString gName = row->GetGroupName();
+                for (auto* rRow : fRuleRows) {
+                    CleanRule* r = rRow->GetRule();
+                    if (r && r->group == gName) {
+                        r->checked = newState ? !r->dangerous : false;
+                        rRow->UpdateStats();
+                        fTreeView->InvalidateRow(rRow);
+                    }
+                }
+                _UpdateSummary();
+            } else {
+                row->ToggleCheck();
+                fTreeView->InvalidateRow(row);
+                _SyncGroupCheckboxes();
+                _UpdateSummary();
+            }
             break;
         }
         case MSG_ROW_INVOKE: {
