@@ -3,14 +3,18 @@
 #include <LayoutBuilder.h>
 
 ProgressWindow::ProgressWindow(int32 totalFiles)
-    : BWindow(BRect(0, 0, 440, 130), TR("Cleaning in progress...", "Trwa czyszczenie..."),
-              B_FLOATING_WINDOW, B_NOT_RESIZABLE | B_NOT_CLOSABLE | B_AUTO_UPDATE_SIZE_LIMITS),
+    : BWindow(BRect(0, 0, 460, 115), TR("Cleaning in progress...", "Trwa czyszczenie..."),
+              B_FLOATING_WINDOW, B_NOT_RESIZABLE | B_NOT_CLOSABLE),
       fCancelled(false)
 {
     fBar = new BStatusBar("progress", TR("Removing files: ", "Usuwanie plików: "));
     fBar->SetMaxValue(totalFiles > 0 ? (float)totalFiles : 1.0f);
 
     fItemLabel = new BStringView("current", TR("Preparing...", "Przygotowywanie..."));
+    fItemLabel->SetTruncation(B_TRUNCATE_MIDDLE);
+    fItemLabel->SetExplicitMinSize(BSize(430, B_SIZE_UNSET));
+    fItemLabel->SetExplicitMaxSize(BSize(430, B_SIZE_UNSET));
+
     fCancelBtn = new BButton("cancel", TR("Cancel", "Anuluj"), new BMessage(MSG_CLEAN_CANCEL));
 
     BLayoutBuilder::Group<>(this, B_VERTICAL, B_USE_DEFAULT_SPACING)
