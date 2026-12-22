@@ -160,6 +160,16 @@ std::vector<CleanRule> CleanerEngine::BuildDetectedRules() {
         rules.push_back({RULE_OTTER_COOKIES, "Otter Browser", TR("Cookies", "Pliki cookie"), false, true,  0, 0, 0, {}});
         rules.push_back({RULE_OTTER_HISTORY, "Otter Browser", TR("History", "Historia"),     false, true,  0, 0, 0, {}});
     }
+    if (PathExists("/boot/home/config/settings/NetSurf")) {
+        rules.push_back({RULE_NS_COOKIES, "NetSurf", TR("Cookies", "Pliki cookie"), false, true, 0, 0, 0, {}});
+        rules.push_back({RULE_NS_HISTORY, "NetSurf", TR("History", "Historia"),     false, true, 0, 0, 0, {}});
+    }
+    if (PathExists("/boot/home/config/settings/Qt/.config/qupzilla")) {
+        rules.push_back({RULE_QUP_CACHE,   "QupZilla", "Cache",                       true,  false, 0, 0, 0, {}});
+        rules.push_back({RULE_QUP_COOKIES, "QupZilla", TR("Cookies", "Pliki cookie"), false, true,  0, 0, 0, {}});
+        rules.push_back({RULE_QUP_HISTORY, "QupZilla", TR("History", "Historia"),     false, true,  0, 0, 0, {}});
+        rules.push_back({RULE_QUP_STORAGE, "QupZilla", "LocalStorage",                false, true,  0, 0, 0, {}});
+    }
     return rules;
 }
 
@@ -310,6 +320,12 @@ void CleanerEngine::ScanRules(std::vector<CleanRule>& rules) {
             case RULE_OTTER_CACHE: ScanDirChildren("/boot/home/config/cache/otter", r); break;
             case RULE_OTTER_COOKIES: ScanPathStats("/boot/home/config/settings/otter/cookies.dat", r, true); break;
             case RULE_OTTER_HISTORY: ScanPathStats("/boot/home/config/settings/otter/browsingHistory.sqlite", r, true); break;
+            case RULE_NS_COOKIES: ScanPathStats("/boot/home/config/settings/NetSurf/Cookies", r, true); break;
+            case RULE_NS_HISTORY: ScanPathStats("/boot/home/config/settings/NetSurf/URLs", r, true); break;
+            case RULE_QUP_CACHE: ScanDirChildren("/boot/home/config/settings/Qt/.config/qupzilla/profiles/default/networkcache", r); break;
+            case RULE_QUP_COOKIES: ScanPathStats("/boot/home/config/settings/Qt/.config/qupzilla/profiles/default/cookies.dat", r, true); break;
+            case RULE_QUP_HISTORY: ScanPathStats("/boot/home/config/settings/Qt/.config/qupzilla/profiles/default/browsedata.db", r, true); break;
+            case RULE_QUP_STORAGE: ScanDirChildren("/boot/home/config/settings/Qt/.config/qupzilla/profiles/default/LocalStorage", r); break;
         }
     }
 }

@@ -40,7 +40,15 @@ enum RuleId {
     // Otter Browser
     RULE_OTTER_CACHE,
     RULE_OTTER_COOKIES,
-    RULE_OTTER_HISTORY
+    RULE_OTTER_HISTORY,
+    // NetSurf
+    RULE_NS_COOKIES,
+    RULE_NS_HISTORY,
+    // QupZilla
+    RULE_QUP_CACHE,
+    RULE_QUP_COOKIES,
+    RULE_QUP_HISTORY,
+    RULE_QUP_STORAGE
 };
 
 struct TargetEntry {
