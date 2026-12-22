@@ -119,9 +119,8 @@ static std::vector<BString> FindFirefoxProfiles() {
 
 std::vector<CleanRule> CleanerEngine::BuildDetectedRules() {
     std::vector<CleanRule> rules = {
-        {RULE_PKG_STATES,           "System", TR("Previous system states (keep 2)", "Previous system states (zostawia 2)"), true,  false, 0, 0, 0, {}},
-        {RULE_PKG_REPO_CACHE,       "System", "Package repositories cache",          true,  false, 0, 0, 0, {}},
-        {RULE_TEMP_FILES,           "System", "Temporary files (/tmp)",              true,  false, 0, 0, 0, {}},
+        {RULE_PKG_STATES,           "System", TR("Previous system states (keep 2)", "Previous system states (zostawia 2)"), false, false, 0, 0, 0, {}},
+        {RULE_TEMP_FILES,           "System", "Temporary files (/boot/system/var/tmp)",              true,  false, 0, 0, 0, {}},
         {RULE_TRASH,                "System", TR("Trashed items (all volumes)", "Trashed items (wszystkie dyski)"),     false, false, 0, 0, 0, {}},
         {RULE_CUSTOM_QUERIES,       "System", "Custom queries (Tracker)",            false, false, 0, 0, 0, {}},
         {RULE_SYSTEM_LOGS,          "System", "System logs (/var/log)",              true,  false, 0, 0, 0, {}},
@@ -173,12 +172,13 @@ void CleanerEngine::ScanRules(std::vector<CleanRule>& rules) {
 
         switch (r.id) {
             case RULE_PKG_STATES: {
+                // Usuwamy WYŁĄCZNIE stare migawki state_* (zostawiając 2 najnowsze).
+                // Nigdy nie dotykamy transaction-* (aktywne warstwy packagefs / menu Deskbar).
                 const char* admin = "/system/packages/administrative";
-                BDirectory dir(admin); std::vector<BString> states, tx; BEntry e;
+                BDirectory dir(admin); std::vector<BString> states; BEntry e;
                 while (dir.InitCheck() == B_OK && dir.GetNextEntry(&e) == B_OK) {
                     char n[B_FILE_NAME_LENGTH]; e.GetName(n); BString s(n);
                     if (s.StartsWith("state_")) states.push_back(s);
-                    else if (s.StartsWith("transaction-")) tx.push_back(s);
                 }
                 std::sort(states.begin(), states.end());
                 if (states.size() > 2) {
@@ -186,23 +186,11 @@ void CleanerEngine::ScanRules(std::vector<CleanRule>& rules) {
                         BPath p(admin); p.Append(states[i].String()); r.folderCount++; ScanPathStats(p.Path(), r, true);
                     }
                 }
-                for (const auto& t : tx) {
-                    BPath p(admin); p.Append(t.String()); r.folderCount++; ScanPathStats(p.Path(), r, true);
-                }
                 break;
             }
-            case RULE_PKG_REPO_CACHE: ScanDirChildren("/boot/home/config/cache/package-repositories", r); break;
-            case RULE_TEMP_FILES: {
-                BDirectory dir("/tmp"); BEntry e;
-                while (dir.InitCheck() == B_OK && dir.GetNextEntry(&e) == B_OK) {
-                    char n[B_FILE_NAME_LENGTH]; e.GetName(n); BString s(n);
-                    if (s == "." || s == ".." || s.StartsWith("usb_hid_report_descriptor_") || s == "BeClean_dryrun.log") continue;
-                    BPath p; e.GetPath(&p);
-                    if (e.IsDirectory()) r.folderCount++;
-                    ScanPathStats(p.Path(), r, true);
-                }
+            case RULE_TEMP_FILES:
+                ScanDirChildren("/boot/system/var/tmp", r);
                 break;
-            }
             case RULE_TRASH: {
                 BVolumeRoster vr; BVolume v;
                 while (vr.GetNextVolume(&v) == B_OK) {
@@ -233,22 +221,30 @@ void CleanerEngine::ScanRules(std::vector<CleanRule>& rules) {
                 break;
             case RULE_HAIKUDEPOT_CACHE: ScanDirChildren("/boot/home/config/cache/HaikuDepot", r); break;
             case RULE_OTHER_CACHE: {
-                const char* cDirs[] = {"/boot/home/config/cache", "/boot/home/.cache"};
-                for (const char* cd : cDirs) {
-                    BDirectory dir(cd); BEntry e;
-                    while (dir.InitCheck() == B_OK && dir.GetNextEntry(&e) == B_OK) {
-                        char n[B_FILE_NAME_LENGTH]; e.GetName(n);
-                        if (n[0] == '.' || handledCaches.count(ToLowerStr(n))) continue;
-                        BPath p; e.GetPath(&p);
-                        if (e.IsDirectory()) r.folderCount++;
-                        ScanPathStats(p.Path(), r, true);
-                    }
+                // Skanujemy wyłącznie bezpieczne podkatalogi cache aplikacji użytkownika (nie ruszamy cache'u systemowego Deskbar/package_daemon)
+                const char* safeAppCaches[] = {
+                    "/boot/home/config/cache/thumbnails",
+                    "/boot/home/config/cache/mesa_shader_cache",
+                    "/boot/home/config/cache/gimp",
+                    "/boot/home/config/cache/gegl-0.4",
+                    "/boot/home/config/cache/babl",
+                    "/boot/home/config/cache/geany",
+                    "/boot/home/config/cache/vlc",
+                    "/boot/home/config/cache/qmmp",
+                    "/boot/home/config/cache/pip",
+                    "/boot/home/config/cache/ccache",
+                    "/boot/home/.cache/thumbnails",
+                    "/boot/home/.cache/mesa_shader_cache",
+                    "/boot/home/.cache/pip"
+                };
+                for (const char* sc : safeAppCaches) {
+                    ScanDirChildren(sc, r);
                 }
                 break;
             }
             case RULE_ORPHAN_SETTINGS: ScanOrphanSettings(r); break;
-            case RULE_LOCATEDB: ScanPathStats("/var/db/locate.database", r, true); break;
-            case RULE_MEDIAPLAYER_PLAYLIST: ScanPathStats("/boot/home/config/settings/MediaPlayer/DefaultPlaylist", r, true); break;
+            case RULE_LOCATEDB: ScanPathStats("/boot/system/var/locatedb", r, true); break;
+            case RULE_MEDIAPLAYER_PLAYLIST: ScanPathStats("/boot/home/config/settings/MediaPlayer Current Playlist", r, true); break;
             case RULE_RECENT_ITEMS:
                 ScanDirChildren("/boot/home/config/settings/Tracker/RecentDocuments", r);
                 ScanDirChildren("/boot/home/config/settings/Tracker/RecentFolders", r);
@@ -300,11 +296,14 @@ void CleanerEngine::ScanRules(std::vector<CleanRule>& rules) {
                     BPath p2(prof.String()); p2.Append("sessionstore-backups"); ScanDirChildren(p2.Path(), r);
                 }
                 break;
-            case RULE_WP_CACHE: ScanDirChildren("/boot/home/config/cache/WebPositive", r); break;
-            case RULE_WP_COOKIES: ScanPathStats("/boot/home/config/settings/WebPositive/cookies.db", r, true); break;
+            case RULE_WP_CACHE:
+                ScanDirChildren("/boot/home/config/settings/WebPositive/Cache", r);
+                ScanDirChildren("/boot/home/config/cache/WebPositive", r);
+                break;
+            case RULE_WP_COOKIES: ScanPathStats("/boot/home/config/settings/WebPositive/Cookies", r, true); break;
             case RULE_WP_HISTORY: ScanPathStats("/boot/home/config/settings/WebPositive/BrowsingHistory", r, true); break;
-            case RULE_WP_ICONS: ScanPathStats("/boot/home/config/settings/WebPositive/IconDatabase.db", r, true); break;
-            case RULE_WP_SESSION: ScanPathStats("/boot/home/config/settings/WebPositive/LastSession", r, true); break;
+            case RULE_WP_ICONS: ScanPathStats("/boot/home/config/settings/WebPositive/WebpageIcons.db", r, true); break;
+            case RULE_WP_SESSION: ScanPathStats("/boot/home/config/settings/WebPositive/Session", r, true); break;
             case RULE_FALKON_CACHE: ScanDirChildren("/boot/home/config/cache/falkon", r); break;
             case RULE_FALKON_COOKIES: ScanPathStats("/boot/home/config/settings/falkon/profiles/default/cookies.db", r, true); break;
             case RULE_FALKON_HISTORY: ScanPathStats("/boot/home/config/settings/falkon/profiles/default/browsedata.db", r, true); break;

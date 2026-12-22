@@ -6,7 +6,6 @@
 
 enum RuleId {
     RULE_PKG_STATES = 0,
-    RULE_PKG_REPO_CACHE,
     RULE_TEMP_FILES,
     RULE_TRASH,
     RULE_CUSTOM_QUERIES,
