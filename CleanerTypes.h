@@ -27,6 +27,14 @@ enum RuleId {
     RULE_FF_FORMS,
     RULE_FF_SESSION,
     RULE_FF_SITE_DATA,
+    // LibreWolf
+    RULE_LW_CACHE,
+    RULE_LW_COOKIES,
+    RULE_LW_HISTORY,
+    RULE_LW_PASSWORDS,
+    RULE_LW_FORMS,
+    RULE_LW_SESSION,
+    RULE_LW_SITE_DATA,
     // WebPositive
     RULE_WP_CACHE,
     RULE_WP_COOKIES,

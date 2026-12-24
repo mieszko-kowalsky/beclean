@@ -369,7 +369,7 @@ void MainWindow::MessageReceived(BMessage* message) {
                 NULL
             };
             about->AddAuthors(authors);
-            about->AddExtraInfo(TR("Version 1.4.6 — includes Dry-Run log preview, custom presets and browser support (Firefox, WebPositive, Falkon, Otter).", "Wersja 1.4.6 — zawiera tryb podglądu Dry-Run, zarządzanie zestawami opcji oraz obsługę przeglądarek Firefox, WebPositive, Falkon i Otter."));
+            about->AddExtraInfo(TR("Version 1.4.7 — includes Dry-Run log preview, custom presets and browser support (Firefox, WebPositive, Falkon, Otter).", "Wersja 1.4.7 — zawiera tryb podglądu Dry-Run, zarządzanie zestawami opcji oraz obsługę przeglądarek Firefox, WebPositive, Falkon i Otter."));
             about->CenterIn(Frame());
             about->Show();
             break;

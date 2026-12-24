@@ -98,18 +98,20 @@ static void ScanOrphanSettings(CleanRule& rule) {
     }
 }
 
-static std::vector<BString> FindFirefoxProfiles() {
+static std::vector<BString> FindGeckoProfiles(const char* baseDir) {
     std::vector<BString> profiles;
-    const char* roots[] = {
-        "/boot/home/config/settings/Mozilla/Firefox",
-        "/boot/home/config/settings/Mozilla/Firefox/Profiles"
-    };
+    BString subProfiles(baseDir);
+    subProfiles << "/Profiles";
+    const char* roots[] = { baseDir, subProfiles.String() };
     for (const char* root : roots) {
         BDirectory dir(root); BEntry entry;
         while (dir.InitCheck() == B_OK && dir.GetNextEntry(&entry) == B_OK) {
             if (!entry.IsDirectory()) continue;
             char name[B_FILE_NAME_LENGTH]; entry.GetName(name);
-            if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0 || strcmp(name, "Profiles") == 0) continue;
+            if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0
+                || strcmp(name, "Profiles") == 0
+                || strcmp(name, "Profile Groups") == 0)
+                continue;
             BPath p; entry.GetPath(&p);
             profiles.push_back(p.Path());
         }
@@ -143,6 +145,15 @@ std::vector<CleanRule> CleanerEngine::BuildDetectedRules() {
         rules.push_back({RULE_FF_SESSION,   "Firefox", TR("Session and open tabs", "Sesja i otwarte karty"),         false, true,  0, 0, 0, {}});
         rules.push_back({RULE_FF_SITE_DATA, "Firefox", TR("Site data (IndexedDB / localStorage)", "Dane witryn (IndexedDB / localStorage)"), false, true, 0, 0, 0, {}});
     }
+    if (PathExists("/boot/home/config/settings/librewolf")) {
+        rules.push_back({RULE_LW_CACHE,     "LibreWolf", "Cache (cache2)",                true,  false, 0, 0, 0, {}});
+        rules.push_back({RULE_LW_COOKIES,   "LibreWolf", TR("Cookies (cookies.sqlite)", "Pliki cookie (cookies.sqlite)"), false, true,  0, 0, 0, {}});
+        rules.push_back({RULE_LW_HISTORY,   "LibreWolf", TR("History (places.sqlite)", "Historia (places.sqlite)"),      false, true,  0, 0, 0, {}});
+        rules.push_back({RULE_LW_PASSWORDS, "LibreWolf", TR("Saved passwords (logins/key4)", "Zapisane hasła (logins/key4)"),  false, true,  0, 0, 0, {}});
+        rules.push_back({RULE_LW_FORMS,     "LibreWolf", TR("Form history (formhistory)", "Dane formularzy (formhistory)"), false, true,  0, 0, 0, {}});
+        rules.push_back({RULE_LW_SESSION,   "LibreWolf", TR("Session and open tabs", "Sesja i otwarte karty"),         false, true,  0, 0, 0, {}});
+        rules.push_back({RULE_LW_SITE_DATA, "LibreWolf", TR("Site data (IndexedDB / localStorage)", "Dane witryn (IndexedDB / localStorage)"), false, true, 0, 0, 0, {}});
+    }
     if (PathExists("/boot/home/config/settings/WebPositive") || PathExists("/boot/home/config/cache/WebPositive")) {
         rules.push_back({RULE_WP_CACHE,   "WebPositive", "Cache",        true,  false, 0, 0, 0, {}});
         rules.push_back({RULE_WP_COOKIES, "WebPositive", TR("Cookies", "Pliki cookie"), false, true,  0, 0, 0, {}});
@@ -174,7 +185,8 @@ std::vector<CleanRule> CleanerEngine::BuildDetectedRules() {
 }
 
 void CleanerEngine::ScanRules(std::vector<CleanRule>& rules) {
-    std::vector<BString> ffProfiles = FindFirefoxProfiles();
+    std::vector<BString> ffProfiles = FindGeckoProfiles("/boot/home/config/settings/Mozilla/Firefox");
+    std::vector<BString> lwProfiles = FindGeckoProfiles("/boot/home/config/settings/librewolf");
     const std::set<std::string> handledCaches = {"webpositive", "haikudepot", "mozilla", "falkon", "otter", "package-repositories"};
 
     for (auto& r : rules) {
@@ -281,6 +293,40 @@ void CleanerEngine::ScanRules(std::vector<CleanRule>& rules) {
                 break;
             case RULE_FF_SITE_DATA:
                 for (const auto& prof : ffProfiles) {
+                    BPath p1(prof.String()); p1.Append("storage"); p1.Append("default"); ScanDirChildren(p1.Path(), r);
+                    BPath p2(prof.String()); p2.Append("webappsstore.sqlite"); ScanPathStats(p2.Path(), r, true);
+                }
+                break;
+            case RULE_LW_CACHE:
+                for (const auto& prof : lwProfiles) {
+                    BPath p1(prof.String()); p1.Append("cache2"); ScanDirChildren(p1.Path(), r);
+                    BPath p2(prof.String()); p2.Append("startupCache"); ScanDirChildren(p2.Path(), r);
+                    BPath p3(prof.String()); p3.Append("shader-cache"); ScanDirChildren(p3.Path(), r);
+                }
+                break;
+            case RULE_LW_COOKIES:
+                for (const auto& prof : lwProfiles) { BPath p(prof.String()); p.Append("cookies.sqlite"); ScanPathStats(p.Path(), r, true); }
+                break;
+            case RULE_LW_HISTORY:
+                for (const auto& prof : lwProfiles) { BPath p(prof.String()); p.Append("places.sqlite"); ScanPathStats(p.Path(), r, true); }
+                break;
+            case RULE_LW_PASSWORDS:
+                for (const auto& prof : lwProfiles) {
+                    BPath p1(prof.String()); p1.Append("logins.json"); ScanPathStats(p1.Path(), r, true);
+                    BPath p2(prof.String()); p2.Append("key4.db"); ScanPathStats(p2.Path(), r, true);
+                }
+                break;
+            case RULE_LW_FORMS:
+                for (const auto& prof : lwProfiles) { BPath p(prof.String()); p.Append("formhistory.sqlite"); ScanPathStats(p.Path(), r, true); }
+                break;
+            case RULE_LW_SESSION:
+                for (const auto& prof : lwProfiles) {
+                    BPath p1(prof.String()); p1.Append("sessionstore.jsonlz4"); ScanPathStats(p1.Path(), r, true);
+                    BPath p2(prof.String()); p2.Append("sessionstore-backups"); ScanDirChildren(p2.Path(), r);
+                }
+                break;
+            case RULE_LW_SITE_DATA:
+                for (const auto& prof : lwProfiles) {
                     BPath p1(prof.String()); p1.Append("storage"); p1.Append("default"); ScanDirChildren(p1.Path(), r);
                     BPath p2(prof.String()); p2.Append("webappsstore.sqlite"); ScanPathStats(p2.Path(), r, true);
                 }
