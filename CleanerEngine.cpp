@@ -137,7 +137,7 @@ std::vector<CleanRule> CleanerEngine::BuildDetectedRules() {
         {RULE_CORE_DUMPS,           "System", "Core dumps (*.core / core)",          true,  false, 0, 0, 0, {}}
     };
     if (PathExists("/boot/home/config/settings/Mozilla/Firefox")) {
-        rules.push_back({RULE_FF_CACHE,     "Firefox", "Cache (cache2)",                true,  false, 0, 0, 0, {}});
+        rules.push_back({RULE_FF_CACHE,     "Firefox", "Cache",                true,  false, 0, 0, 0, {}});
         rules.push_back({RULE_FF_COOKIES,   "Firefox", TR("Cookies (cookies.sqlite)", "Pliki cookie (cookies.sqlite)"), false, true,  0, 0, 0, {}});
         rules.push_back({RULE_FF_HISTORY,   "Firefox", TR("History (places.sqlite)", "Historia (places.sqlite)"),      false, true,  0, 0, 0, {}});
         rules.push_back({RULE_FF_PASSWORDS, "Firefox", TR("Saved passwords (logins/key4)", "Zapisane hasła (logins/key4)"),  false, true,  0, 0, 0, {}});
@@ -146,7 +146,7 @@ std::vector<CleanRule> CleanerEngine::BuildDetectedRules() {
         rules.push_back({RULE_FF_SITE_DATA, "Firefox", TR("Site data (IndexedDB / localStorage)", "Dane witryn (IndexedDB / localStorage)"), false, true, 0, 0, 0, {}});
     }
     if (PathExists("/boot/home/config/settings/librewolf")) {
-        rules.push_back({RULE_LW_CACHE,     "LibreWolf", "Cache (cache2)",                true,  false, 0, 0, 0, {}});
+        rules.push_back({RULE_LW_CACHE,     "LibreWolf", "Cache",                true,  false, 0, 0, 0, {}});
         rules.push_back({RULE_LW_COOKIES,   "LibreWolf", TR("Cookies (cookies.sqlite)", "Pliki cookie (cookies.sqlite)"), false, true,  0, 0, 0, {}});
         rules.push_back({RULE_LW_HISTORY,   "LibreWolf", TR("History (places.sqlite)", "Historia (places.sqlite)"),      false, true,  0, 0, 0, {}});
         rules.push_back({RULE_LW_PASSWORDS, "LibreWolf", TR("Saved passwords (logins/key4)", "Zapisane hasła (logins/key4)"),  false, true,  0, 0, 0, {}});
